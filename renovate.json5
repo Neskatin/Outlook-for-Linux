@@ -1,0 +1,126 @@
+// ============================================================
+// Config: renovate.json5
+//
+// Purpose:
+//   Configures the Mend Renovate GitHub App to keep Cargo
+//   crates, GitHub Actions, and the GitVersion tool up to
+//   date via automated PRs.
+//
+// Features:
+//   - Groups minor/patch crate updates into a single PR
+//   - Separates major crate bumps for careful review
+//   - Holds back GTK/WebKitGTK bindings until Tauri supports them
+//   - Refreshes transitive crates in Cargo.lock
+//   - Runs monthly (first day of the month, before 04:00 UTC)
+//
+// Not managed here:
+//   - Fedora build container (oldest supported release, bumped by hand)
+//   - rust-version in src-tauri/Cargo.toml
+//   - Tauri CLI (CI installs the latest 2.x)
+//
+// Requirements:
+//   - Mend Renovate GitHub App installed for this repository
+//     (https://github.com/apps/renovate)
+// ============================================================
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+
+  // Inherit sensible defaults from Renovate's base config
+  "extends": [
+    "config:recommended"
+  ],
+
+  // Run monthly; security updates (vulnerabilityAlerts) ignore the schedule
+  "timezone": "Etc/UTC",
+  "schedule": ["* 0-3 1 * *"],
+
+  // Require manual merging for every Renovate PR
+  "automerge": false,
+
+  // Labels applied to every Renovate PR
+  "labels": ["dependencies", "renovate"],
+
+  // Default project version bump for dependency updates
+  "prBodyNotes": [
+    "### Version bump\n\n+semver: patch"
+  ],
+
+  // Keep the noise manageable
+  "prConcurrentLimit": 5,
+  "prHourlyLimit": 2,
+
+  // Branch naming convention
+  "branchPrefix": "renovate/",
+
+  // Update transitive crates, which have no entry in Cargo.toml.
+  // Needs its own schedule; the default is weekly.
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": ["* 0-3 1 * *"]
+  },
+
+  // --------------------------------------------------------
+  // Package rules (later rules override earlier ones)
+  // --------------------------------------------------------
+  "packageRules": [
+    // Keep ranges such as "2" in Cargo.toml and update Cargo.lock instead.
+    // Cargo.toml only changes when the new version is outside the range.
+    {
+      "description": "Update crates in Cargo.lock",
+      "matchManagers": ["cargo"],
+      "rangeStrategy": "update-lockfile"
+    },
+
+    // Group all non-major crate updates into one PR.
+    // Major bumps are not grouped and get their own PR.
+    {
+      "description": "Group minor and patch crate updates",
+      "matchManagers": ["cargo"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "cargo-minor-patch"
+    },
+
+    // Tauri and its plugins have to move to a new major together
+    {
+      "description": "Group major Tauri updates",
+      "matchManagers": ["cargo"],
+      "matchPackageNames": ["tauri", "tauri-build", "tauri-plugin-*"],
+      "matchUpdateTypes": ["major"],
+      "groupName": "tauri-major"
+    },
+
+    // These must match the versions Tauri itself uses, so only open a PR
+    // when it is requested on the Dependency Dashboard.
+    {
+      "description": "Hold back GTK and WebKitGTK bindings until Tauri supports them",
+      "matchManagers": ["cargo"],
+      "matchPackageNames": ["gtk", "webkit2gtk"],
+      "matchUpdateTypes": ["major", "minor"],
+      "groupName": "gtk-webkit",
+      "dependencyDashboardApproval": true
+    },
+
+    // Group all GitHub Actions and reusable workflow updates into one PR
+    {
+      "description": "Group GitHub Actions updates",
+      "matchManagers": ["github-actions"],
+      "groupName": "github-actions"
+    },
+
+    // CI builds on the oldest supported Fedora release on purpose, so that
+    // the RPM also installs on newer releases.
+    {
+      "description": "Do not update the Fedora build container",
+      "matchManagers": ["github-actions"],
+      "matchPackageNames": ["registry.fedoraproject.org/fedora"],
+      "enabled": false
+    }
+  ],
+
+  // Create security PRs from GitHub Dependabot alerts (requires the alerts to be
+  // enabled and a token that can read them). The nightly workflow additionally
+  // runs cargo audit for vulnerability detection.
+  "vulnerabilityAlerts": {
+    "labels": ["security"]
+  }
+}

@@ -1,0 +1,36 @@
+# =============================================================================
+# Workflow: nightly.yml
+#
+# Purpose:
+#   Nightly validation for Outlook for Linux.
+#
+# Features:
+#   - Lint, test, dependency audit, and RPM build on main
+#   - No package publishing or deployment
+#
+# Triggers:
+#   - Nightly: scheduled validation on main (02:00 UTC)
+#   - Manual: workflow_dispatch
+# =============================================================================
+
+name: Nightly
+
+on:
+  schedule:
+    - cron: "0 2 * * *" # nightly validation
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validation:
+    name: "Nightly: Validation"
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/build-rust.yml
+    with:
+      audit: true

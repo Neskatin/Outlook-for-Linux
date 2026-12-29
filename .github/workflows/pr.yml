@@ -1,0 +1,34 @@
+# =============================================================================
+# Workflow: pr.yml
+#
+# Purpose:
+#   Pull request validation for Outlook for Linux.
+#
+# Features:
+#   - Lint, test, and RPM build
+#   - No artifact uploads, publishing, or deployment
+#
+# Triggers:
+#   - PR: pull requests targeting main
+#   - Manual: workflow_dispatch
+# =============================================================================
+
+name: PR Validation
+
+on:
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: "PR: Build"
+    uses: ./.github/workflows/build-rust.yml
