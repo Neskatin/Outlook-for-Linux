@@ -26,9 +26,11 @@ if (( ${#rpm_paths[@]} != 1 )); then
 fi
 
 rpm_path="${rpm_paths[0]}"
-package_name="$(rpm -qp --queryformat '%{NAME}' "${rpm_path}")"
+package_nevra="$(rpm -qp --queryformat '%{NEVRA}' "${rpm_path}")"
 
-if rpm -q "${package_name}" >/dev/null 2>&1; then
+# dnf reinstall only replaces an identical version and otherwise does nothing.
+# dnf install skips an identical version but handles upgrades and downgrades.
+if rpm -q "${package_nevra}" >/dev/null 2>&1; then
   sudo dnf reinstall -y "${rpm_path}"
 else
   sudo dnf install -y "${rpm_path}"
