@@ -1,0 +1,133 @@
+# =============================================================================
+# Workflow: build-rust.yml
+#
+# Purpose:
+#   Lints, tests, audits, and packages Outlook for Linux. Called by the pr,
+#   nightly, and deployment workflows.
+#
+# Features:
+#   - Runs in a container of the oldest supported Fedora release, so the RPM
+#     also installs on newer releases
+#   - Builds the RPM with Tauri CLI 2
+#   - Optionally uploads the RPM as a workflow artifact
+#
+# Inputs:
+#   - lint, test, audit
+#   - version (empty keeps the version from src-tauri/tauri.conf.json)
+#   - artifactName (empty skips the upload)
+# =============================================================================
+
+name: Build - Rust
+
+on:
+  workflow_call:
+    inputs:
+      lint:
+        description: "Run rustfmt and Clippy"
+        type: boolean
+        default: true
+      test:
+        description: "Run the unit tests"
+        type: boolean
+        default: true
+      audit:
+        description: "Check Cargo.lock for known vulnerabilities"
+        type: boolean
+        default: false
+      version:
+        description: "Three-part version stamped into the application and RPM"
+        type: string
+        default: ""
+      artifactName:
+        description: "Name of the uploaded RPM artifact"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  job_build_rust:
+    name: "Rust: Build"
+    runs-on: ubuntu-latest
+    container: registry.fedoraproject.org/fedora:44
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      # ------------------------------------------------------------
+      # Install Fedora build dependencies (keep in sync with README.md)
+      # ------------------------------------------------------------
+      - name: Install build dependencies
+        run: |
+          set -euo pipefail
+          dnf install -y --setopt=install_weak_deps=False \
+            git tar gzip zstd \
+            cargo rust clippy rustfmt \
+            webkit2gtk4.1-devel openssl-devel \
+            libappindicator-gtk3-devel librsvg2-devel file
+
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+
+      # ------------------------------------------------------------
+      # Validation
+      # ------------------------------------------------------------
+      - name: Lint
+        if: inputs.lint
+        run: |
+          set -euo pipefail
+          cargo fmt --check
+          cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: Test
+        if: inputs.test
+        run: cargo test --workspace --locked
+
+      - name: Audit dependencies
+        if: inputs.audit
+        run: |
+          set -euo pipefail
+          cargo install cargo-audit --locked
+          "${CARGO_HOME:-$HOME/.cargo}/bin/cargo-audit" audit
+
+      # ------------------------------------------------------------
+      # Package
+      # ------------------------------------------------------------
+      - name: Build RPM
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          export PATH="${CARGO_HOME:-$HOME/.cargo}/bin:$PATH"
+          cargo install tauri-cli --version "^2" --locked
+
+          # Drop bundles restored from the cache
+          rm -rf target/release/bundle dist
+
+          args=(--bundles rpm)
+          if [ -n "$VERSION" ]; then
+            args+=(--config "{\"version\":\"$VERSION\"}")
+          fi
+          cargo tauri build "${args[@]}" -- --locked
+
+          # Use the package name for the file, without spaces
+          mkdir -p dist
+          for rpm_path in target/release/bundle/rpm/*.rpm; do
+            rpm_name="$(rpm -qp --queryformat '%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}.rpm' "$rpm_path")"
+            cp "$rpm_path" "dist/$rpm_name"
+          done
+          ls -l dist
+
+      - name: Upload RPM
+        if: inputs.artifactName != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ inputs.artifactName }}
+          path: dist/*.rpm
+          if-no-files-found: error

@@ -1,0 +1,40 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Outlook for Linux",
+  "version": "0.1.0",
+  "identifier": "ch.securehive.outlook",
+  "build": {
+    "frontendDist": "../web"
+  },
+  "app": {
+    "enableGTKAppId": true,
+    "windows": [],
+    "security": {
+      "capabilities": [],
+      "csp": "default-src 'self'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "rpm"
+    ],
+    "category": "Productivity",
+    "shortDescription": "Outlook on the web as a Fedora desktop application",
+    "longDescription": "A security-conscious Tauri desktop wrapper for Outlook on the web.",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.png"
+    ],
+    "linux": {
+      "rpm": {
+        "release": "1",
+        "files": {
+          "/usr/share/applications/ch.securehive.outlook.desktop": "linux/ch.securehive.outlook.desktop"
+        }
+      }
+    }
+  }
+}

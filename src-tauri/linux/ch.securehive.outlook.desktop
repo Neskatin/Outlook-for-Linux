@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Outlook for Linux
+Comment=Outlook on the web as a Fedora desktop application
+Exec=outlook-for-linux
+Icon=outlook-for-linux
+StartupWMClass=outlook-for-linux
+Categories=Office;
+NoDisplay=true
+X-GNOME-UsesNotifications=true

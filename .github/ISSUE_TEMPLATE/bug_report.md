@@ -20,11 +20,13 @@ Describe what you expected to happen.
 
 ## Screenshots or Logs
 If applicable, add screenshots or paste error logs to help explain the issue.
+Remove account data, message content, and tokens first.
 
 ## Environment (please complete the following information):
-- OS: [e.g., Windows 10]
-- Browser [e.g., Chrome 89]
-- Version [e.g., 22]
+- Fedora version: [e.g., 45]
+- Desktop environment: [e.g., GNOME on Wayland]
+- App version: [see tray menu > About]
+- WebKitGTK version: [output of `rpm -q webkit2gtk4.1`]
 
 ## Additional Context
 Any other relevant information about the problem here.

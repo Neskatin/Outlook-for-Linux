@@ -23,10 +23,13 @@ design and security rationale before changing application behavior.
 - `design/`: source artwork. Generated PNG icons belong in `src-tauri/icons/`.
 - `scripts/`: icon generation and Fedora RPM installation helpers.
 
-Some root files and Azure Pipelines definitions were inherited from .NET
-repositories and may contain stale .NET project names or commands. Do not infer
-the build, release behavior, or architecture from those files. The Cargo
-workspace and Tauri configuration are authoritative for this application.
+- `.github/workflows/`: `build-rust.yml` is the shared lint, test, and RPM build
+  called by `pr.yml`, `nightly.yml`, and `deployment.yml`.
+- `Makefile`: shortcuts for the commands below; run `make help`.
+
+Some root dotfiles are shared with .NET repositories and contain unused .NET
+sections. `dotnet-tools.json` only pins GitVersion. The Cargo workspace and
+Tauri configuration are authoritative for this application.
 
 ## Development Environment
 
@@ -52,7 +55,7 @@ Run the application in development:
 cargo tauri dev
 ```
 
-Run the standard validation suite from the repository root:
+Run the standard validation suite from the repository root (or `make check`):
 
 ```bash
 cargo fmt --check
@@ -138,7 +141,10 @@ change affects more than one of those areas.
 ## Metadata and Documentation
 
 - Keep the package version in `src-tauri/Cargo.toml` and the application version
-  in `src-tauri/tauri.conf.json` synchronized when changing versions.
+  in `src-tauri/tauri.conf.json` synchronized when changing versions. Released
+  RPMs get their version from GitVersion in `deployment.yml` instead.
+- Keep the Fedora build dependencies in `README.md` and
+  `.github/workflows/build-rust.yml` synchronized.
 - Treat `ch.securehive.outlook` as a stable application identity; changing it
   creates a different desktop identity and webview data store.
 - Keep executable names, desktop entry fields, icon names, and Tauri bundle
@@ -150,7 +156,7 @@ change affects more than one of those areas.
 
 ## PR
 
-- When I ask for a PR Template, use the one in `.azuredevops/pull_request_template.md`.
+- When I ask for a PR Template, use the one in `.github/pull_request_template.md`.
 - The summary should be as short and concise as possible.
 - Remove unneeded parts. Do not add unnecessary details.
 - Do NOT remove the checkbox list items which are not checked.
