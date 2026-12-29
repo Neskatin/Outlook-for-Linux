@@ -2,19 +2,15 @@
 # Workflow: deployment.yml
 #
 # Purpose:
-#   Deployment workflow for SecureHive.ErrorOr.
-#
-# Supports:
-#   - GitHub-hosted runners
-#   - Self-hosted Linux runners (runsOn input of the reusable workflows)
+#   Deployment workflow for Outlook for Linux.
 #
 # Features:
 #   - Semantic versioning via GitVersion
-#   - NuGet package publishing to GitHub Packages
 #   - Repository tagging (v<version> and latest)
+#   - GitHub release with the Fedora RPM
 #
 # Triggers:
-#   - Deployment: push on main when source/package-affecting files change,
+#   - Deployment: push on main when package-affecting files change,
 #     or manual run on main
 #
 # Templates:
@@ -28,17 +24,14 @@ on:
     branches:
       - main
     paths:
-      - src/**
-      - Directory.Build.props
-      - Directory.Packages.props
-      - global.json
-      - README.md
-      - LICENSE
+      - src-tauri/**
+      - web/**
+      - Cargo.toml
+      - Cargo.lock
   workflow_dispatch:
 
 permissions:
   contents: read
-  packages: read
 
 # Only one deployment at a time; a newer pending run replaces an older pending one.
 concurrency:
@@ -61,44 +54,18 @@ jobs:
 
   # ============================================================
   # Deployment Build
-  # Builds and uploads the NuGet packages.
+  # Builds and uploads the RPM.
   # No lint/test — relies on PR validation having passed.
   # ============================================================
   build:
     name: "Deployment: Build"
     needs: version
-    uses: Neskatin/Workflows/.github/workflows/build-dotnet.yml@v1.0.1
+    uses: ./.github/workflows/build-rust.yml
     with:
-      rootDirectory: .
       lint: false
       test: false
-      testRunner: mtp
-      nugetLockFile: true
-      nugetAuditEnabled: false
-      publishTargets: >-
-        [
-          {"projects": "src/**/*.csproj", "mode": "nuget", "includeSymbols": true}
-        ]
-      publishArtifacts: true
-      version: ${{ needs.version.outputs.json }}
-      artifactSuffix: _deployment
-
-  # ============================================================
-  # Publish NuGet
-  # Publishes the NuGet packages to GitHub Packages.
-  # ============================================================
-  publish_nuget:
-    name: "Publish: NuGet"
-    needs: build
-    permissions:
-      contents: read
-      packages: write
-    uses: Neskatin/Workflows/.github/workflows/publish-nuget-github.yml@v1.0.1
-    with:
-      artifactName: nuget-packages_deployment
-      skipDuplicate: true
-      dotnetVersion: ${{ needs.build.outputs.dotnetVersion }}
-      environment: ErrorOr
+      version: ${{ needs.version.outputs.VERSION_CORE }}
+      artifactName: rpm_deployment
 
   # ============================================================
   # Tag Repository
@@ -106,7 +73,7 @@ jobs:
   # ============================================================
   tag_repository:
     name: "Tag Repository"
-    needs: [version, publish_nuget]
+    needs: [version, build]
     permissions:
       contents: write
     uses: Neskatin/Workflows/.github/workflows/deploy-tag-repository.yml@v1.0.1
@@ -117,4 +84,29 @@ jobs:
           {"customTag": "latest", "annotated": true, "force": true}
         ]
       version: ${{ needs.version.outputs.json }}
-      environment: ErrorOr
+
+  # ============================================================
+  # Publish Release
+  # Creates the GitHub release and attaches the RPM.
+  # ============================================================
+  publish_release:
+    name: "Publish: GitHub Release"
+    needs: [version, tag_repository]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download RPM
+        uses: actions/download-artifact@v8
+        with:
+          name: rpm_deployment
+          path: dist
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: v${{ needs.version.outputs.VERSION_CORE }}
+        run: |
+          set -euo pipefail
+          gh release create "$TAG" dist/*.rpm --verify-tag --title "$TAG" --generate-notes

@@ -1,0 +1,28 @@
+[package]
+name = "outlook-for-linux"
+version = "0.1.0"
+description = "A native Fedora wrapper for Outlook on the web"
+authors = ["SecureHive"]
+edition = "2021"
+rust-version = "1.77.2"
+license = "MIT"
+
+[lib]
+name = "outlook_for_linux_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[[bin]]
+name = "outlook-for-linux"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+gtk = "0.18"
+open = "5"
+tauri = { version = "2", features = ["devtools", "tray-icon"] }
+tauri-plugin-single-instance = "2"
+tauri-plugin-window-state = "2"
+url = "2"
+webkit2gtk = { version = "2", features = ["v2_40"] }

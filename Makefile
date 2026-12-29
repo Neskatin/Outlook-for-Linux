@@ -1,16 +1,9 @@
 # =============================================================================
-# Makefile for SecureHive.ErrorOr
+# Makefile for Outlook for Linux
 #
 # Shortcuts for the common development commands. Run `make` or `make help`
 # to list all targets.
 # =============================================================================
-
-# Auto-detect the solution so the Makefile survives renames (e.g. by setup.sh).
-# Override with `make <target> SOLUTION=Other.slnx` if needed.
-SOLUTION      ?= $(firstword $(wildcard *.slnx))
-CONFIGURATION ?= Debug
-RESULTS_DIR   := TestResults
-COVERAGE_DIR  := $(RESULTS_DIR)/coverage
 
 .DEFAULT_GOAL := help
 
@@ -20,64 +13,50 @@ help: ## Show this help
 		/^[a-zA-Z_-]+:.*##/ { printf "  \033[36m%-15s\033[0m %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
 
 .PHONY: tools
-tools: ## Restore local dotnet tools
-	dotnet tool restore
+tools: ## Install Tauri CLI 2
+	cargo install tauri-cli --version "^2" --locked
 
-.PHONY: restore
-restore: tools ## Restore tools and NuGet packages
-	dotnet restore $(SOLUTION)
+.PHONY: dev
+dev: ## Run the application in development
+	cargo tauri dev
 
 .PHONY: build
-build: ## Build the solution
-	dotnet build $(SOLUTION) --configuration $(CONFIGURATION)
+build: ## Build the workspace
+	cargo build --workspace
 
 .PHONY: test
 test: ## Run all tests
-	dotnet test --solution $(SOLUTION) --configuration $(CONFIGURATION)
-
-.PHONY: coverage
-coverage: tools ## Run tests with code coverage and generate an HTML report
-	rm -rf $(RESULTS_DIR)
-	dotnet test --solution $(SOLUTION) --configuration $(CONFIGURATION) \
-		--results-directory $(abspath $(RESULTS_DIR)) \
-		--coverage --coverage-output-format cobertura
-	dotnet tool run reportgenerator \
-		-reports:"$(RESULTS_DIR)/**/*.cobertura.xml" \
-		-targetdir:"$(COVERAGE_DIR)" \
-		-reporttypes:"Html;TextSummary"
-	@cat $(COVERAGE_DIR)/Summary.txt
-	@echo "HTML report: $(COVERAGE_DIR)/index.html"
+	cargo test --workspace
 
 .PHONY: format
 format: ## Apply code formatting
-	dotnet format $(SOLUTION)
+	cargo fmt
 
 .PHONY: lint
-lint: ## Verify code formatting without changing files
-	dotnet format $(SOLUTION) --verify-no-changes
+lint: ## Verify formatting and run Clippy without changing files
+	cargo fmt --check
+	cargo clippy --workspace --all-targets -- -D warnings
 
-.PHONY: license
-license: tools ## Check NuGet package licenses
-	dotnet tool run nuget-license -i $(SOLUTION) --include-transitive \
-		--allowed-license-types nuget-allowed-types.json \
-		--error-only \
-		--ignored-packages nuget-ignored-packages.json \
-		--licenseurl-to-license-mappings nuget-url-mappings.json \
-		--licensefile-to-license-mappings nuget-file-mappings.json \
-		--override-package-information nuget-package-overrides.json
+.PHONY: rpm
+rpm: ## Build the Fedora RPM
+	cargo tauri build --bundles rpm
 
-.PHONY: outdated
-outdated: ## List outdated NuGet packages
-	dotnet list $(SOLUTION) package --outdated
+.PHONY: install
+install: ## Build and install the Fedora RPM
+	./scripts/install-fedora.sh
+
+.PHONY: icons
+icons: ## Regenerate the PNG icons from design/icon.svg
+	./scripts/generate-icons.sh
 
 .PHONY: version
-version: tools ## Show the GitVersion-calculated version
-	dotnet tool run dotnet-gitversion -- --show-variable SemVer
+version: ## Show the GitVersion-calculated version (requires the .NET SDK)
+	dotnet tool restore
+	dotnet tool run dotnet-gitversion -- /config GitVersion.yml /showvariable MajorMinorPatch
 
 .PHONY: clean
-clean: ## Clean build output and test results
-	dotnet clean $(SOLUTION) --configuration $(CONFIGURATION)
-	rm -rf $(RESULTS_DIR)
+clean: ## Clean build output
+	cargo clean
 
 .PHONY: check
-check: restore build test lint license ## Run all pre-PR checks (build, test, lint, license)
+check: lint test ## Run all pre-PR checks (lint, test)
