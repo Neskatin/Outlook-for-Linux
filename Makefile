@@ -52,7 +52,7 @@ icons: ## Regenerate the PNG icons from design/icon.svg
 .PHONY: version
 version: ## Show the GitVersion-calculated version (requires the .NET SDK)
 	dotnet tool restore
-	dotnet tool run dotnet-gitversion -- /config GitVersion.yml /showvariable MajorMinorPatch
+	dotnet tool run dotnet-gitversion -- --config GitVersion.yml --show-variable MajorMinorPatch
 
 .PHONY: clean
 clean: ## Clean build output

@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 - Moved the project from Azure DevOps to GitHub. Fedora RPMs are now published
   as GitHub releases.
+- Updated all dependencies, including Tauri 2.13 and the GTK and WebKitGTK
+  bindings. Building from source now requires Rust 1.97.
 
 ### Fixed
 
