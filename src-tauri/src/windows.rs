@@ -117,11 +117,7 @@ fn restrict_top_level_navigation(
 fn close_on_script_request(window: &WebviewWindow) -> tauri::Result<()> {
     let window_for_webview = window.clone();
     window.with_webview(move |platform_webview| {
-        let webview = platform_webview.inner();
-        let label = window_for_webview.label().to_owned();
-        webview.connect_close(move |_| eprintln!("[debug] close signal: {label}"));
-        webview.connect_destroy(move |_| {
-            eprintln!("[debug] destroy signal: {}", window_for_webview.label());
+        platform_webview.inner().connect_destroy(move |_| {
             if let Err(error) = window_for_webview.close() {
                 eprintln!("failed to close Outlook popup window: {error}");
             }

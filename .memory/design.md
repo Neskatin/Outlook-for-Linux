@@ -238,6 +238,11 @@ Manual release checks:
   an Azure application registration and explicit OAuth scopes.
 - Native `mailto:` handling requires deep-link registration and a reliable way
   to route compose parameters without granting remote pages Tauri privileges.
+- Passkeys and FIDO2 security keys do not work because WebKitGTK does not
+  implement WebAuthn (WebKit bug 205350, checked with 2.54.5). Accounts that
+  require them cannot sign in.
+- Web Push is unavailable because WebKitGTK disables the Push API by default
+  (checked with 2.54.5). Notifications stop when the application quits.
 - Background notifications depend on Outlook remaining active and the desktop
   notification service being enabled.
 - Wayland compositor behavior, tray availability, and WebKit media permissions
